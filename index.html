@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proyecto Nube</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #87CEEB, #F5F5F5);
+            background-size: 400% 400%;
+            animation: gradientShift 10s ease infinite;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .clouds {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 50px;
+            animation: float 20s linear infinite;
+        }
+        .cloud:nth-child(1) { width: 100px; height: 60px; top: 20%; left: -10%; animation-delay: 0s; }
+        .cloud:nth-child(2) { width: 120px; height: 70px; top: 50%; left: -20%; animation-delay: 5s; }
+        .cloud:nth-child(3) { width: 80px; height: 50px; top: 70%; left: -15%; animation-delay: 10s; }
+        .cloud:nth-child(4) { width: 110px; height: 65px; top: 10%; left: -5%; animation-delay: 2s; }
+        .cloud:nth-child(5) { width: 90px; height: 55px; top: 60%; left: -25%; animation-delay: 7s; }
+        .cloud:nth-child(6) { width: 130px; height: 75px; top: 30%; left: -30%; animation-delay: 12s; }
+        @keyframes float {
+            0% { transform: translateX(-100px); }
+            100% { transform: translateX(calc(100vw + 100px)); }
+        }
+        .title {
+            font-family: 'Playfair Display', serif;
+            font-size: 2rem;
+            color: #FFA07A;
+            text-align: center;
+            margin-bottom: 2rem;
+            z-index: 1;
+        }
+        .countdown {
+            display: flex;
+            gap: 1rem;
+            font-size: 3rem;
+            color: #FFA07A;
+            font-weight: bold;
+            z-index: 1;
+        }
+        .time-unit {
+            text-align: center;
+            opacity: 0;
+            animation: fadeIn 1s ease-in-out forwards;
+        }
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+        .message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #98FB98;
+            padding: 2rem;
+            border-radius: 10px;
+            font-family: 'Playfair Display', serif;
+            font-size: 1.5rem;
+            color: #000;
+            display: none;
+            z-index: 2;
+        }
+        .final-message {
+            display: none;
+            text-align: center;
+            font-size: 2rem;
+            color: #FFA07A;
+            z-index: 1;
+        }
+        .play-button {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #FFA07A;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            z-index: 3;
+            display: none; /* Oculto inicialmente, se muestra si autoplay falla */
+        }
+        audio {
+            display: none; /* Oculto, reproduce en fondo */
+        }
+    </style>
+</head>
+<body>
+    <audio id="backgroundMusic" loop>
+        <source src="romantic-song.mp3" type="audio/mpeg">
+        Tu navegador no soporta audio.
+    </audio>
+    <button class="play-button" id="playButton">Reproducir Música</button>
+    <div class="clouds">
+        <div class="cloud"></div>
+        <div class="cloud"></div>
+        <div class="cloud"></div>
+        <div class="cloud"></div>
+        <div class="cloud"></div>
+        <div class="cloud"></div>
+    </div>
+    <h1 class="title">Ya casi has completado el rally, Nubecita... Prepárate para una bonita sorpresa.</h1>
+    <div class="countdown" id="countdown">
+        <div class="time-unit"><span id="days">0</span> Días</div>
+        <div class="time-unit"><span id="hours">0</span> Horas</div>
+        <div class="time-unit"><span id="minutes">0</span> Minutos</div>
+        <div class="time-unit"><span id="seconds">0</span> Segundos</div>
+    </div>
+    <div class="message" id="dailyMessage"></div>
+    <div class="final-message" id="finalMessage">
+        ¡Felicidades, Nubecita! Has completado el rally de amor. Ahora, ve al lugar donde nuestros corazones se unieron por primera vez: el mirador al atardecer donde te dije 'te amo' por primera vez. ¡Te espero ahí con una sorpresa! ❤️
+    </div>
+
+    <script>
+        const targetDate = new Date('2025-11-15T12:00:00'); // Fecha al 15 de noviembre de 2025
+        const unlockTime = '08:00'; // Hora diaria para desbloqueo
+        const messages = [
+            'Recuerda nuestra primera cita bajo las estrellas. ❤️',
+            'Cada día te quiero más, Nubecita.',
+            'Una foto de una nube con corazón.' // Reemplaza con <img src="tu-imagen.jpg"> si tienes
+        ];
+        let messageIndex = 0;
+
+        // Música de fondo
+        const audio = document.getElementById('backgroundMusic');
+        const playButton = document.getElementById('playButton');
+        audio.volume = 0.3; // Volumen bajo para no molestar
+
+        // Intentar autoplay
+        audio.play().catch(() => {
+            playButton.style.display = 'block'; // Mostrar botón si autoplay falla
+        });
+
+        playButton.addEventListener('click', () => {
+            audio.play();
+            playButton.style.display = 'none';
+        });
+
+        function updateCountdown() {
+            const now = new Date();
+            const difference = targetDate - now;
+
+            if (difference <= 0) {
+                document.getElementById('countdown').style.display = 'none';
+                document.getElementById('finalMessage').style.display = 'block';
+                // Reproducir sonido de celebración (opcional, agrega 'celebration.mp3')
+                const celebrationAudio = new Audio('celebration.mp3');
+                celebrationAudio.play().catch(e => console.log('Sonido no disponible'));
+                return;
+            }
+
+            const days = Math.floor(difference / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((difference / (1000 * 60 * 60)) % 24);
+            const minutes = Math.floor((difference / 1000 / 60) % 60);
+            const seconds = Math.floor((difference / 1000) % 60);
+
+            document.getElementById('days').textContent = days;
+            document.getElementById('hours').textContent = hours;
+            document.getElementById('minutes').textContent = minutes;
+            document.getElementById('seconds').textContent = seconds;
+        }
+
+        function checkDailyUnlock() {
+            const now = new Date();
+            const currentTime = now.toTimeString().slice(0, 5);
+            const today = now.toDateString();
+            const lastUnlock = localStorage.getItem('lastUnlock');
+
+            if (currentTime === unlockTime && today !== lastUnlock) {
+                const message = messages[messageIndex % messages.length];
+                document.getElementById('dailyMessage').innerHTML = message;
+                document.getElementById('dailyMessage').style.display = 'block';
+                localStorage.setItem('lastUnlock', today);
+                messageIndex++;
+                setTimeout(() => {
+                    document.getElementById('dailyMessage').style.display = 'none';
+                }, 10000); // 10 segundos
+            }
+        }
+
+        setInterval(updateCountdown, 1000);
+        setInterval(checkDailyUnlock, 60000); // Chequea cada minuto
+        updateCountdown(); // Inicial
+        checkDailyUnlock(); // Inicial
+    </script>
+</body>
+</html>
